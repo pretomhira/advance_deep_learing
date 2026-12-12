@@ -36,6 +36,9 @@ class FeedForward(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+
+# ResNet18 from the previous task with a Vision Transformer
+
 # ViT & CrossViT
 # Attention class for multi-head self-attention mechanism with softmax and dropout
 class Attention(nn.Module):
@@ -57,40 +60,224 @@ class Attention(nn.Module):
             nn.Dropout(dropout),
         )
 
-    def forward(self, x, context = None, kv_include_self = False):
-        # now compute the attention/cross-attention
-        # in cross attention: x = class token, context = token embeddings
-        # don't forget the dropout after the attention 
-        # and before the multiplication w. 'v'
-        # the output should be in the shape 'b n (h d)'
+
+
+
+# we had to complete attention mechanism for vision transformer model
+
+    # Self-attention is a mechanism that allows each image patch to look at
+    # other patches from the same image and use information from them.
+    # This helps the model understand relationships between different
+    # parts of the image.
+
+
+    class Attention(nn.Module):
+        # We define our multi-head attention module.
+        def __init__(self, dim, heads=8, dim_head=64, dropout=0.):
+            super().__init__()
+
+            self.heads = heads
+            # Store the number of attention heads.
+            # In our model, we have 8 heads.
+            # (Each head looks at relationships between image patches.
+            # Different heads can focus on different relationships.
+            # This helps the model understand the image better.)
+
+            inner_dim = heads * dim_head
+            # Calculate the total dimension of all heads.
+            # the total number of features used by all heads.
+            # (Each of our 8 heads uses 64 features.
+            # Since we have 8 heads, we need 512 features in total.
+
+            self.scale = dim_head ** -0.5
+            # before using softmax we have to alculate the scaling factor
+            # (It is a number used to make attention scores smaller.
+            # We divide the scores by the square root of 64.
+            # This is the same as multiplying them by 1/8. (one eighth)
+            # We do this because large scores can make softmax
+            # too sensitive to small differences.)
+
+            self.attend = nn.Softmax(dim=-1)
+            # Define the softmax function.
+            # (Later, we use softmax to convert attention scores
+            # into attention weights.
+            # These weights tell us how much attention each token
+            # should pay to other tokens.
+            # Before dropout, the weights add up to 1.)
+
+            self.dropout = nn.Dropout(dropout)
+            # Define dropout for the attention weights.
+            # (During training, dropout randomly sets some
+            # attention weights to zero.
+            # In our model, the dropout probability is 10%.
+            # This helps reduce overfitting.)
+
+            self.to_q = nn.Linear(dim, inner_dim, bias=False)
+            # Define a linear layer to create Query (Q).
+            # (Each input token has 64 features.
+            # This layer transforms them into 512 features,
+            # which are later divided between 8 attention heads.
+            # Query represents what information a token
+            # is looking for.)
+
+            self.to_kv = nn.Linear(dim, inner_dim * 2, bias=False)
+            # Define a linear layer to create Key (K) and Value (V).
+            # (This layer transforms 64 features into 1024 features.
+            # We need 1024 because we generate both K and V:
+            # 512 features for K and 512 features for V.
+            # Later, we split them into two separate tensors.
+            #
+            # Key helps determine which tokens are relevant.
+            # Value contains the information that a token provides.)
+
+            self.to_out = nn.Sequential(
+                # Define the final output projection.
+
+                nn.Linear(inner_dim, dim),
+                # Transform the combined attention output
+                # from 512 features back to 64 features.
+                # (After attention, we combine the results
+                # from all 8 heads.
+                # We return to 64 features so the output has
+                # the same dimension as the input tokens.)
+
+                nn.Dropout(dropout)
+                # Apply dropout to the final output.
+                # (This helps reduce overfitting during training.)
+            )
+
+# Q K V - 3 copies of the same token,
+    # Query (Q) represents what a token is looking for.
+    # Key (K) helps us find relevant tokens.
+    # Value (V) contains the information from each token.
+
+    # We compare Query with Keys to calculate attention scores.
+    # Then we use the attention weights to combine Values.
+
+
+    # The forward method defines how the input data passes
+    # through the model and how the output is calculated.
+    def forward(self, x, context=None, kv_include_self=False):
+        # Define the forward pass of our attention mechanism.
+        # (x contains the input tokens.
+        # In our ViT, we have 17 tokens:
+        # 16 image patches and one CLS token.
+        # Each token has 64 features.)
+
         b, n, _, h = *x.shape, self.heads
+        #First, we get the batch size and the number of tokens from the input shape.
+        # We also get the number of attention heads, which is eight.
+        #
+        # Get the batch size, number of tokens, and number of heads.
+        # (b is the number of images in a batch.
+        # n is the number of tokens.
+        # h is the number of attention heads, which is 8.
+        # The underscore represents the embedding dimension,
+        # which is 64 in our model.)
+
         if context is None:
             context = x
+        # If no separate context is provided, use x as the context.
+        # (This is self-attention: Query, Key, and Value
+        # are created from the same input tokens.)
 
         if kv_include_self:
-            # cross attention requires CLS token includes itself as key / value
-            context = torch.cat((x, context), dim = 1) 
-        
-        q = self.to_q(x)
-        k, v = self.to_kv(context).chunk(2, dim=-1)
+            context = torch.cat((x, context), dim=1)
+        # If this option is enabled, add x to the context.
+        # (This is useful for cross-attention, where the CLS token
+        # can also be included among the Key and Value tokens.
+        # In our standard ViT, this option is False.)
 
-        # Separate heads: [batch, tokens, heads * dim_head]
-        # becomes [batch, heads, tokens, dim_head].
+
+     # TUTAJ!!!!!!!!!!!!!!!!!!!!
+        q = self.to_q(x)
+        # First, we create Query using a linear layer.
+        # (We transform each token from 64 to 512 features.
+        # Query represents what information a token is looking for.)
+        # (A linear layer transforms input features into new features
+        # using weights learned during training.
+
+        k, v = self.to_kv(context).chunk(2, dim=-1)
+        # Next, we create Key and Value.
+        # (We use one linear layer to generate both representations.
+        # It produces 1024 features, and then we split them
+        # into two parts: 512 for Key and 512 for Value.)
+
         q, k, v = map(
             lambda t: rearrange(t, 'b n (h d) -> b h n d', h=h),
             (q, k, v),
         )
+        # Separate Query, Key, and Value into 8 attention heads.
+        # (Before this operation, each token has 512 features.
+        # We split them into 8 groups of 64 features.
+        # Each attention head can now process its own Q, K, and V.
+        #
+        # Before: [batch, tokens, 512]
+        # After:  [batch, 8, tokens, 64])
 
-        # Compare each query with every key, then turn scores into weights.
         scores = einsum('b h i d, b h j d -> b h i j', q, k) * self.scale
+        # Calculate attention scores by comparing Query with Key.
+        # (For each token, we calculate how strongly it is related
+        # to every other token.
+        # We do this separately for each attention head.
+        # Then we multiply the scores by our scaling factor,
+        # which is 1/8, to keep the values smaller.
+        #
+        # In our ViT, the scores have shape:
+        # [batch, 8, 17, 17])
+
         attention = self.dropout(self.attend(scores))
+        # Convert attention scores into weights using softmax.
+        # Then apply dropout.
+        # (Softmax tells us how much attention each token
+        # should pay to other tokens.
+        # Higher scores receive higher weights.
+        # Before dropout, the weights add up to 1.
+        # Dropout randomly sets some weights to zero
+        # during training to help reduce overfitting.)
 
-        # Mix values using those weights and combine the attention heads.
         out = einsum('b h i j, b h j d -> b h i d', attention, v)
-        out = rearrange(out, 'b h n d -> b n (h d)')
-        out = self.to_out(out)
+        # Use attention weights to combine Value vectors.
+        # (Tokens with higher attention weights contribute
+        # more information to the output.
+        # This allows each token to receive information
+        # from other tokens.
+        #
+        # The result has shape:
+        # [batch, 8, 17, 64])
 
-        return out 
+        out = rearrange(out, 'b h n d -> b n (h d)')
+        # Combine the outputs of all 8 attention heads.
+        # (Each head produces 64 features per token.
+        # We combine them into 512 features.
+        #
+        # Before: [batch, 8, 17, 64]
+        # After:  [batch, 17, 512])
+
+        out = self.to_out(out)
+        # Apply the final output projection.
+        # (The linear layer transforms 512 features back to 64.
+        # It also applies dropout.
+        # This gives us the original embedding dimension.
+        #
+        # Output shape: [batch, 17, 64])
+
+        return out
+        # Return the updated token representations.
+        # (The number of tokens and their embedding dimension
+        # stay the same, but the token features now contain
+        # information gathered from other tokens.)
+
+
+
+
+
+
+
+
+
+
+
 
 
 # ViT & CrossViT
