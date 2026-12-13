@@ -689,107 +689,70 @@ We do not have to train the model again to change `w`, because this parameter is
 
 
 ### Possible questions during the defense
-
 **What is the difference between conditional and unconditional generation?**
-
 In conditional generation, we tell the model what class we want to generate. In unconditional generation, we do not provide this information.
 
 
-
 **What is a class embedding?**
-
 It converts a class label, for example 3 for a cat, into a vector that the network can use together with the time embedding.
 
 
-
 **Why do we have 11 embeddings if CIFAR-10 has only 10 classes?**
-
 The additional embedding represents the null class, which means that no class information is provided.
 
 
-
 **What is a null token?**
-
 It tells the model that it should predict the noise without knowing the class.
 
 
-
 **Why do we randomly remove class information during training?**
-
 Because we want the same model to learn how to predict noise both with and without class information.
 
 
-
 **What happens if we set p_uncond = 0?**
-
 The model always receives class information during training, so it does not learn proper unconditional prediction.
 
 
-
 **What happens if we set p_uncond = 1?**
-
 The model never receives class information, so it does not learn conditional prediction.
 
 
-
 **What happens if we increase p_uncond from 0.1 to 0.2?**
-
 The model trains without class information more often, but it also has fewer opportunities to learn the connection between images and their classes.
 
 
-
 **What is the difference between p_uncond and w?**
-
 `p_uncond` is used during training and controls how often we remove class information.
-
 `w` is used during image generation and controls the strength of the guidance.
 
 
-
 **Is w = 0 unconditional generation?**
-
 No. Based on our formula, if `w = 0`, we get only `noise_cond`. The model still receives information about the class.
 
 
-
 **Which value of w would give us unconditional prediction?**
-
 `w = -1`, because only `noise_uncond` remains in our formula.
 
 
-
 **Does a higher w always give better images?**
-
 No. It can make the class more recognizable, but if the guidance is too strong, the images can look less natural and become less diverse.
 
 
-
 **Do we need to train the model again to generate another class?**
-
 No. We can use the same trained model and simply change the class label during sampling.
 
 
-
 **Do we need to train the model again to change w?**
-
 No. We can load the same checkpoint and generate images with different guidance factors.
 
 
-
 **Why is it called classifier-free guidance?**
-
 Because we do not need a separate classifier to guide the generation. We use the conditional and unconditional predictions of the same diffusion model.
 
 
-
 **Why is sampling with CFG slower?**
-
 Because at each reverse diffusion step, we make two predictions with the U-Net instead of one.
 
 
-
 **Why do we use the same seed when comparing different values of w?**
-
 Because we want to start with the same random noise. This makes it easier to see the effect of changing `w`.
-
-
