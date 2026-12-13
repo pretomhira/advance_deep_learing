@@ -61,55 +61,37 @@ The important thing is that the network learns to predict the noise, not the ori
 ### Possible questions during the defense
 
 **What is the difference between forward and reverse diffusion?**
-
 Forward diffusion adds noise to an image, while reverse diffusion gradually removes noise to generate a new image.
 
 
-
 **What does the U-Net predict?**
-
 It predicts the noise added to the image, based on the noisy image and the current timestep.
 
 
-
 **Does the forward diffusion process need to be trained?**
-
 No. Adding noise is defined mathematically. We only need to train the network used in the reverse process.
 
 
-
 **Why do we provide the timestep to the U-Net?**
-
 Because the network needs to know at which stage of the diffusion process it is working. Removing noise at an early timestep is different from removing noise from an almost completely noisy image.
 
 
-
 **What is the difference between epochs and timesteps?**
-
 Epochs describe the training duration, while timesteps describe the diffusion process itself.
 
 
-
 **Do we need an original image to generate a new image?**
-
 No. During generation, we start with random Gaussian noise.
 
 
 
 
-
 ## Exercise 2.2 - The Diffusion Process: Forward and Backward
-
-
-
 ### What was the task?
 
 In this exercise, we had to implement the forward and reverse diffusion processes, the loss calculation, testing and visualization. We also had to train the model with different hyperparameters and compare the results.
 
-
-
 ### What did we implement?
-
 **In `ex02_diffusion.py`:**
 
 - `__init__()` - precomputes the values needed for forward and reverse diffusion.
@@ -239,77 +221,51 @@ For the next exercise (2.3), I decided to use 200 timesteps and a learning rate 
 ### Possible questions during the defense
 
 **What happens if we increase beta?**
-
 More noise is added at each corresponding forward diffusion step, and more information from the previous image is destroyed.
 
 
-
 **What happens if beta is too small?**
-
 The image may not become sufficiently noisy by the end of the forward diffusion process. This can create a mismatch because generation starts from pure Gaussian noise.
 
 
-
 **What happens if we increase the number of timesteps?**
-
 With our fixed linear beta range, the total amount of accumulated noise increases. The reverse process also requires more steps, making image generation slower. More timesteps do not automatically guarantee better images.
 
 
-
 **Does increasing the number of timesteps make training proportionally slower?**
-
 No. During training, we randomly select a timestep for each image and directly calculate the corresponding noisy image using `q_sample()`. We do not perform all diffusion steps for every training image.
 
 
-
 **What happens if the learning rate is too high?**
-
 The parameter updates may become too large, making training unstable or preventing convergence.
 
 
-
 **What happens if the learning rate is too low?**
-
 The model learns more slowly and may require more epochs.
 
 
-
 **What happens if we train for more epochs?**
-
 The model has more opportunities to learn noise prediction and may generate better images. However, improvements can become smaller over time.
 
 
-
 **Why do we use the square root of beta when adding noise?**
-
 Beta represents the variance. To scale standard Gaussian noise, we need the standard deviation, which is the square root of beta.
 
 
-
 **Why do we not add random noise in the final reverse step?**
-
 Because we want to obtain the final clean image without introducing additional randomness.
 
 
-
 **Why does the training loss fluctuate?**
-
 Each batch contains different images, randomly selected timesteps and randomly generated noise. Therefore, the difficulty of noise prediction varies between batches.
 
 
-
 **Why do we need validation and test sets?**
-
 The validation set helps us compare configurations and select hyperparameters. The test set is used to evaluate the final trained model on unseen data.
 
 
-
 **Does the lowest MSE always mean the best generated images?**
-
 No. MSE measures the accuracy of noise prediction, not directly the visual quality or diversity of generated images.
-
-
-
 
 
 
@@ -449,91 +405,60 @@ I decided to use the cosine scheduler for Exercise 2.4.
 
 
 ### Possible questions during the defense
-
 **Why do we need a beta scheduler?**
-
 Because we need to decide how much noise to add at each timestep.
 
 
-
 **Why do we use different schedulers?**
-
 Because the way we add noise can affect how the model learns and how good the generated images are.
 
 
-
 **Why does beta increase so much at the end of the cosine scheduler?**
-
 Because the cosine scheduler is designed to remove almost all of the original signal by the final timestep.
 
 
-
 **Why do we limit the maximum beta to 0.999 in the cosine scheduler?**
-
 Because if beta is equal to 1, alpha becomes 0, which can cause division by zero during reverse diffusion.
 
 
-
 **Why did the cosine scheduler generate black and white images even though the loss was low?**
-
 The model could predict noise quite well on average, but during sampling, errors could accumulate and the image values became too large. When converting these values into an image, many pixels became completely black or white.
 
 
-
 **What is clipping and why did we use it?**
-
 Clipping keeps the predicted original image within the range [-1, 1], which is the range of our normalized training images. This helped to keep the reverse diffusion process more stable.
 
 
-
 **Do we clip the predicted noise or the predicted original image?**
-
 We clip the predicted original image (`pred_x0`), not the noise.
 
 
-
 **Did we have to train the model again after adding clipping?**
-
 No. The change was made in `p_sample()`, which is used during image generation. It did not change the training process or the loss function.
 
 
-
 **Why did we not change `q_sample()`?**
-
 Because adding noise during forward diffusion was not the problem. The problem appeared when generating images during reverse diffusion.
 
 
-
 **Why did we use the same parameters for all three schedulers?**
-
 Because we wanted to compare the influence of the scheduler itself.
 
 
-
 **Is the cosine scheduler always better than the linear scheduler?**
-
 No. It depends on the dataset, the model and the training settings.
 
 
-
 **Why does the sigmoid scheduler have a higher MSE?**
-
 One possible reason is that it produces a different distribution of noise levels during training. Predicting noise at different noise levels can be more or less difficult. A higher MSE alone does not prove that the scheduler is worse.
 
 
-
-
-
 ## Exercise 2.4 - Classifier-Free Guidance for DDPMs
-
 ### What was the task?
-
 Until now, our model could generate images, but we could not decide what kind of image it should generate. For example, we could generate an image, but we could not tell the model that we wanted a cat instead of a car. In this exercise, we had to implement classifier-free guidance (CFG) to have more control over the generated images.
 
 
-
 ### How does classifier-free guidance work?
-
 We train the same model in two ways:
 
 
