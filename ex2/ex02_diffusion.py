@@ -68,31 +68,58 @@ class Diffusion:
         )
         self.sqrt_betas = torch.sqrt(self.betas)
 
+    # @torch.no_grad()
+    # def p_sample(self, model, x, t, t_index):
+    #     # DONE (2.2): implement the reverse diffusion process of the model for (noisy) samples x and timesteps t. Note that x and t both have a batch dimension
+    #     # Equation 11 in the paper
+    #     # Use our model (noise predictor) to predict the mean
+    #     predicted_noise = model(x, t)
+    #     sqrt_recip_alpha = extract(
+    #         self.sqrt_recip_alphas, t, x.shape
+    #     )
+    #
+    #     noise_coefficient = extract(
+    #         self.posterior_mean_coef, t, x.shape
+    #     )
+    #
+    #     model_mean = sqrt_recip_alpha * (
+    #             x - noise_coefficient * predicted_noise
+    #     )
+    #
+    #     # DONE (2.2): The method should return the image at timestep t-1.
+    #     if t_index == 0:
+    #         return model_mean
+    #
+    #     noise = torch.randn_like(x)
+    #     sqrt_beta = extract(self.sqrt_betas, t, x.shape)
+    #     return model_mean + sqrt_beta * noise
+
     @torch.no_grad()
     def p_sample(self, model, x, t, t_index):
         # DONE (2.2): implement the reverse diffusion process of the model for (noisy) samples x and timesteps t. Note that x and t both have a batch dimension
         # Equation 11 in the paper
         # Use our model (noise predictor) to predict the mean
         predicted_noise = model(x, t)
-        sqrt_recip_alpha = extract(
-            self.sqrt_recip_alphas, t, x.shape
-        )
 
-        noise_coefficient = extract(
-            self.posterior_mean_coef, t, x.shape
-        )
+        alpha = extract(self.alphas, t, x.shape)
+        alpha_bar = extract(self.alphas_cumprod, t, x.shape)
+        beta = extract(self.betas, t, x.shape)
 
-        model_mean = sqrt_recip_alpha * (
-                x - noise_coefficient * predicted_noise
-        )
+        pred_x0 = (x - torch.sqrt(1 - alpha_bar) * predicted_noise) / torch.sqrt(alpha_bar)
+
+        pred_x0 = pred_x0.clamp(-1.0, 1.0)
 
         # DONE (2.2): The method should return the image at timestep t-1.
         if t_index == 0:
-            return model_mean
+            return pred_x0
+
+        alpha_bar_prev = extract(self.alphas_cumprod, t - 1, x.shape)
+
+        model_mean = (torch.sqrt(alpha_bar_prev) * beta * pred_x0 + torch.sqrt(alpha) * (1 - alpha_bar_prev) * x) / (1 - alpha_bar)
 
         noise = torch.randn_like(x)
-        sqrt_beta = extract(self.sqrt_betas, t, x.shape)
-        return model_mean + sqrt_beta * noise
+        return model_mean + torch.sqrt(beta) * noise
+
 
 
     # Algorithm 2 (including returning all images)
@@ -113,9 +140,18 @@ class Diffusion:
             )
 
             img = self.p_sample(model, img, t, i)
+
+            if i in [199, 150, 100, 50, 10, 0]:
+                print(
+                    f"Step {i}: "
+                    f"min={img.min().item():.3f}, "
+                    f"max={img.max().item():.3f}, "
+                    f"mean={img.mean().item():.3f}, "
+                    f"std={img.std().item():.3f}"
+                )
+
             imgs.append(img.cpu().numpy())
 
-        # DONE (2.2): Return the generated images
         return imgs
 
     # forward diffusion (using the nice property)

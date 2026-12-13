@@ -1,0 +1,8 @@
+experiment,test_mse
+baseline,0.100613
+lower_lr,0.098967
+lowest_lr,0.1124
+steps200,0.075176
+steps200_lr0003,0.076947
+steps200_lr003,0.076147
+steps50,0.126164

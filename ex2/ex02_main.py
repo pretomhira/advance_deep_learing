@@ -48,6 +48,10 @@ def sample_and_save_images(n_images, diffusor, model, device, store_path):
     final_images = torch.from_numpy(images[-1]).float()
     final_images = ((final_images + 1) / 2).clamp(0, 1)
 
+    print(f"Generated image min: {final_images.min().item():.4f}")
+    print(f"Generated image max: {final_images.max().item():.4f}")
+    print(f"Generated image mean: {final_images.mean().item():.4f}")
+
     save_image(
         final_images,
         os.path.join(store_path, "generated_images.png"),
