@@ -33,17 +33,13 @@ def parse_args():
     return parser.parse_args()
 
 @torch.no_grad()
-def sample_and_save_images(n_images, diffusor, model, device, store_path):
+def sample_and_save_images(n_images, diffusor, model, device, store_path, y=None, w=0.0):
     # DONE (2.2): Implement - adapt code and method signature as needed
     os.makedirs(store_path, exist_ok=True)
     model.eval()
 
-    images = diffusor.sample(
-        model,
-        image_size=diffusor.img_size,
-        batch_size=n_images,
-        channels=3
-    )
+    # 2.4 changes
+    images = diffusor.sample(model, image_size=diffusor.img_size, batch_size=n_images, channels=3, y=y, w=w)
 
     final_images = torch.from_numpy(images[-1]).float()
     final_images = ((final_images + 1) / 2).clamp(0, 1)
@@ -90,6 +86,10 @@ def test(model, testloader, diffusor, device, args):
     for images, labels in testloader:
         images = images.to(device)
 
+        # 2.4 changes
+        labels = labels.to(device)
+        y = labels if model.class_free_guidance else None
+
         t = torch.randint(                  #selection of diffusion timestep for each image
             0,
             diffusor.timesteps,
@@ -99,7 +99,7 @@ def test(model, testloader, diffusor, device, args):
 
 
         loss = diffusor.p_losses(           #noise prediction loss
-            model, images, t, loss_type="l2"
+            model, images, t, loss_type="l2", y=y
         )
 
         total_loss += loss.item() * len(images)
@@ -149,11 +149,15 @@ def train(model, trainloader, optimizer, diffusor, epoch, device, args):
     for step, (images, labels) in enumerate(pbar):
 
         images = images.to(device)
+
+        labels = labels.to(device)                          # 2.4 changes
+        y = labels if model.class_free_guidance else None   # 2.4 changes
+
         optimizer.zero_grad()
 
         # Algorithm 1 line 3: sample t uniformly for every example in the batch
         t = torch.randint(0, timesteps, (len(images),), device=device).long()
-        loss = diffusor.p_losses(model, images, t, loss_type="l2")
+        loss = diffusor.p_losses(model, images, t, loss_type="l2", y=y)
 
         loss.backward()
         optimizer.step()
@@ -220,7 +224,11 @@ def run(args):
     batch_size = args.batch_size
     device = "cuda" if not args.no_cuda and torch.cuda.is_available() else "cpu"
 
-    model = Unet(dim=image_size, channels=channels, dim_mults=(1, 2, 4,)).to(device)
+    class_free_guidance = True     # 2.4 changes
+    p_uncond = 0.1
+    w = 1.0
+
+    model = Unet(dim=image_size, channels=channels, dim_mults=(1, 2, 4), class_free_guidance=class_free_guidance, p_uncond=p_uncond, num_classes=10).to(device)
     optimizer = AdamW(model.parameters(), lr=args.lr)
 
 # (2.3)
@@ -291,7 +299,15 @@ def run(args):
     visualize_forward_diffusion(diffusor, image, save_path)
 
     n_images = 8
-    sample_and_save_images(n_images, diffusor, model, device, save_path)
+    # 2.4 changes
+    if class_free_guidance:
+        y = torch.full((n_images,), 3, device=device, dtype=torch.long)
+        for w in [0.0, 1.0, 3.0, 5.0]:
+            torch.manual_seed(args.seed)
+            sample_and_save_images(n_images, diffusor, model, device, save_path / f"guidance_{w}", y=y, w=w)
+    else:
+        sample_and_save_images(n_images, diffusor, model, device, save_path)
+
     torch.save(model.state_dict(), save_path / "ckpt.pt")
 
 

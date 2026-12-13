@@ -95,11 +95,17 @@ class Diffusion:
     #     return model_mean + sqrt_beta * noise
 
     @torch.no_grad()
-    def p_sample(self, model, x, t, t_index):
+    def p_sample(self, model, x, t, t_index, y=None, w=0.0):
         # DONE (2.2): implement the reverse diffusion process of the model for (noisy) samples x and timesteps t. Note that x and t both have a batch dimension
         # Equation 11 in the paper
         # Use our model (noise predictor) to predict the mean
-        predicted_noise = model(x, t)
+        if y is None:       # 2.4 changes
+            predicted_noise = model(x, t)
+        else:
+            noise_cond = model(x, t, y)
+            noise_uncond = model(x, t)
+
+            predicted_noise = (1 + w) * noise_cond - w * noise_uncond
 
         alpha = extract(self.alphas, t, x.shape)
         alpha_bar = extract(self.alphas_cumprod, t, x.shape)
@@ -124,7 +130,7 @@ class Diffusion:
 
     # Algorithm 2 (including returning all images)
     @torch.no_grad()
-    def sample(self, model, image_size, batch_size=16, channels=3):
+    def sample(self, model, image_size, batch_size=16, channels=3, y=None, w=0.0):
         # DONE (2.2): Implement the full reverse diffusion loop from random noise to an image, iteratively ''reducing'' the noise in the generated image.
         img = torch.randn(
             (batch_size, channels, image_size, image_size),
@@ -139,7 +145,7 @@ class Diffusion:
                 dtype=torch.long
             )
 
-            img = self.p_sample(model, img, t, i)
+            img = self.p_sample(model, img, t, i, y=y, w=w)     # 2.4 changes
 
             if i in [199, 150, 100, 50, 10, 0]:
                 print(
@@ -170,13 +176,13 @@ class Diffusion:
 
         return sqrt_alpha * x_zero + sqrt_one_minus_alpha * noise
 
-
-    def p_losses(self, denoise_model, x_zero, t, noise=None, loss_type="l1"):
+#2.4 changes
+    def p_losses(self, denoise_model, x_zero, t, noise=None, loss_type="l1", y=None):
         # DONE (2.2): compute the input to the network using the forward diffusion process and predict the noise using the model; if noise is None, you will need to create a new noise vector, otherwise use the provided one.
         if noise is None:
             noise = torch.randn_like(x_zero)
         x_noisy = self.q_sample(x_zero, t, noise)
-        predicted_noise = denoise_model(x_noisy, t)
+        predicted_noise = denoise_model(x_noisy, t, y)
 
         if loss_type == 'l1':
             # DONE (2.2): implement an L1 loss for this task
