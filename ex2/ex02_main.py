@@ -200,7 +200,7 @@ def plot_beta_schedules(timesteps, store_path):
     axes[0].grid(True)
 
     axes[1].plot(linear.numpy(), label="Linear")
-    axes[1].plot(sigmoid.numpy(), label="Sigmoid")
+    axes[1].plot(sigmoid.numpy(), label="Sigmoid", color="tab:green")
 
     axes[1].set_title("Linear vs Sigmoid (Zoomed)")
     axes[1].set_xlabel("Timestep")
